@@ -1,162 +1,86 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Profile Card</title>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;700&display=swap" rel="stylesheet" />
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      font-family: 'Roboto Slab', serif;
-      margin: 0;
-      padding: 2rem;
-      background: #FAF8F8;
-      color: #333;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-    }
-    .container {
-      text-align: center;
-      max-width: 600px;
-      width: 100%;
-    }
-    .avatar {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 3px dashed #ccc;
-      opacity: 0;
-      transform: translateY(30px);
-      animation: fadeInUp 0.6s ease-out forwards;
-    }
-    h1 {
-  font-size: 2rem;
-  margin: 1rem 0 0.5rem;
-  overflow: hidden;
-  white-space: nowrap;
-  width: 0;
-  animation: typing 2s steps(30, end) 0.6s forwards;
-  animation-fill-mode: forwards;
-  text-align: center;
-  margin-left: auto;
-  margin-right: auto;
-  border: none;
-}
-    h1 strong {
-      font-weight: 700;
-    }
-    p.description {
-      font-size: 1.2rem;
-      color: #666;
-      margin-bottom: 2rem;
-      opacity: 0;
-      animation: fadeIn 0.6s ease-out 2.1s forwards;
-    }
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      justify-content: center;
-    }
-    .link-button {
-      padding: 0.8rem 1.4rem;
-      border-radius: 999px;
-      text-decoration: none;
-      font-weight: bold;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      transition: transform 0.2s, filter 0.2s, background-color 0.2s;
-      min-width: 160px;
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    .link-button:hover {
-      transform: translateY(-2px) scale(1.05);
-      filter: brightness(1.05);
-    }
-    .link-button:nth-child(1) { animation: fadeInUp 0.5s ease-out 3s forwards; }
-    .link-button:nth-child(2) { animation: fadeInUp 0.5s ease-out 3.2s forwards; }
-    .link-button:nth-child(3) { animation: fadeInUp 0.5s ease-out 3.4s forwards; }
-    .link-button:nth-child(4) { animation: fadeInUp 0.5s ease-out 3.6s forwards; }
-    .link-button:nth-child(5) { animation: fadeInUp 0.5s ease-out 3.8s forwards; }
-
-    .instagram { background-color: #eedbff; color: #7a4da3; }
-    .facebook { background-color: #d4edff; color: #4267B2; }
-    .linkedin { background-color: #d9f7dc; color: #006644; }
-    .youtube { background-color: #ffe0e0; color: #cc0000; }
-    .contact  { background-color: #ffeecf; color: #bb6600; }
-
-    @media (max-width: 600px) {
-      .links {
-        flex-direction: column;
-        align-items: center;
-      }
-      .link-button {
-        width: 100%;
-        max-width: 300px;
-      }
-    }
-
-    @keyframes fadeInUp {
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    @keyframes fadeIn {
-      to {
-        opacity: 1;
-      }
-    }
-
-    @keyframes typing {
-      to {
-        width: 100%;
-      }
-    }
-
-    
-  100% {
-    border-color: transparent;
-  }
-}
-  100% {
-    border-color: transparent;
-  }
-}
-      100% {
-        border-color: transparent;
-      }
-    }
-  
-
-
-
-</style>
+  <meta name="description" content="Wesley 的复古个人主页" />
+  <title>Wesley - 个人主页</title>
+  <link rel="icon" href="favicon.ico" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <img class="avatar" src="https://img.dacnote.cn/images/202511/avatar.jpg" alt="Profile picture" />
-    <h1 id="typed-heading">Hi, there! I'm <strong>Wesley</strong>.</h1>
-    
-    <p class="description">Nice to meet you—here’s my online self.</p>
-    <div class="links">
-      <a href="https://dcbj.online" class="link-button instagram">数字花园</a>
-      <a href="https://space.bilibili.com/28065777" class="link-button facebook">哔哩哔哩</a>
-      <a href="https://www.douban.com/people/PW2018/" class="link-button linkedin">豆瓣</a>
-      <a href="https://www.xiaohongshu.com/user/profile/5db8680b0000000001000e14" class="link-button youtube">小红书</a>
-      <a href="https://mp.weixin.qq.com/mp/profile_ext?action=home&__biz=MzI5MzQ5NjE3OA==&scene=124#wechat_redirect" class="link-button contact">公众号</a>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="site-title" href="/">Dacnote</a>
+      <div class="header-tools">
+        <button class="text-button" type="button" data-edit-toggle>编辑</button>
+      </div>
+    </header>
+
+    <main class="page-grid">
+      <aside class="profile-card" data-profile></aside>
+
+      <section class="records" aria-label="个人记录">
+        <div class="records-intro" data-records-intro></div>
+
+        <div class="section-stack" data-sections></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>© <span data-year></span> Wesley</span>
+      <span>保持简单，慢慢更新。</span>
+    </footer>
+  </div>
+
+  <div class="modal-layer" data-entry-modal hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="entry-modal-title">
+      <div class="modal-head">
+        <h2 id="entry-modal-title">新增记录</h2>
+        <button class="text-button" type="button" data-modal-close>关闭</button>
+      </div>
+      <form class="entry-form modal-form" data-entry-form data-modal-entry-form></form>
     </div>
   </div>
+
+  <div class="modal-layer" data-delete-modal hidden>
+    <div class="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <div class="modal-head">
+        <h2 id="delete-modal-title">确认删除</h2>
+        <button class="text-button" type="button" data-delete-cancel>关闭</button>
+      </div>
+      <p class="confirm-text">确定要删除这条记录吗？这个操作会从当前数据源中移除它。</p>
+      <p class="confirm-title" data-delete-title></p>
+      <p class="form-status" data-delete-status></p>
+      <div class="form-actions">
+        <button class="small-button" type="button" data-delete-cancel>取消</button>
+        <button class="small-button danger-small" type="button" data-delete-confirm>确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer" data-login-modal hidden>
+    <div class="modal-card login-card" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+      <div class="modal-head">
+        <h2 id="login-modal-title">Owner 登录</h2>
+        <button class="text-button" type="button" data-login-cancel>关闭</button>
+      </div>
+      <form class="login-form" data-login-form>
+        <label>密码<input name="password" type="password" autocomplete="current-password" required /></label>
+        <p class="form-status" data-login-status></p>
+        <div class="form-actions">
+          <button class="small-button primary-small" type="submit">进入编辑</button>
+          <button class="small-button" type="button" data-login-cancel>取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/js/content.js"></script>
+  <script src="assets/js/api/config.js"></script>
+  <script src="assets/js/api/baserowAdapter.js"></script>
+  <script src="assets/js/api/localApi.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/app.js"></script>
 </body>
 </html>
-

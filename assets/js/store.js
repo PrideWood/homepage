@@ -1,0 +1,149 @@
+(function () {
+  var api = window.HomepageLocalApi;
+
+  function normalizeLink(link) {
+    return {
+      label: link.label || "",
+      href: link.href || ""
+    };
+  }
+
+  function normalizeProfile(profile) {
+    return {
+      name: profile.name || "Wesley",
+      avatar: profile.avatar || "profile.jpg",
+      tagline: profile.tagline || "",
+      bio: profile.bio || "",
+      intro: profile.intro || "一个安静的小主页，用来放置长期项目、创作入口和生活里的轻量记录。",
+      location: profile.location || "",
+      links: Array.isArray(profile.links) ? profile.links.map(normalizeLink) : []
+    };
+  }
+
+  function normalizeSection(value) {
+    var raw = String(value || "").trim();
+    var sectionMap = {
+      want: "want",
+      doing: "doing",
+      done: "done",
+      "想做": "want",
+      "在做": "doing",
+      "做过": "done"
+    };
+    return sectionMap[raw] || "";
+  }
+
+  function normalizeDate(value) {
+    if (window.BaserowAdapter && window.BaserowAdapter.normalizeBaserowDateToInputValue) {
+      return window.BaserowAdapter.normalizeBaserowDateToInputValue(value);
+    }
+    var text = String(value || "").trim();
+    var match = text.match(/^\d{4}-\d{2}-\d{2}/);
+    return match ? match[0] : "";
+  }
+
+  function normalizeEntry(entry, index) {
+    var section = normalizeSection(entry.section);
+    return {
+      id: entry.id || "entry-" + Date.now() + "-" + index,
+      title: entry.title || "未命名记录",
+      description: entry.description || "",
+      section: section || "want",
+      link: entry.link || "",
+      tags: Array.isArray(entry.tags) ? entry.tags : [],
+      date: normalizeDate(entry.date),
+      sortOrder: Number.isFinite(Number(entry.sortOrder)) ? Number(entry.sortOrder) : Number(entry.sort_order || index + 1),
+      isPublished: entry.isPublished !== false && entry.is_published !== false
+    };
+  }
+
+  function sortEntries(entries) {
+    return entries.slice().sort(function (a, b) {
+      if (a.section === b.section) {
+        return a.sortOrder - b.sortOrder;
+      }
+      return a.section.localeCompare(b.section);
+    });
+  }
+
+  function renumberEntries(entries) {
+    var counters = {};
+    return entries.map(normalizeEntry).map(function (entry) {
+      counters[entry.section] = (counters[entry.section] || 0) + 1;
+      entry.sortOrder = counters[entry.section] * 10;
+      return entry;
+    });
+  }
+
+  window.HomepageStore = {
+    loadPageData: async function () {
+      var results = await Promise.all([
+        api.getProfile(),
+        api.listSections(),
+        api.listEntries()
+      ]);
+      return {
+        profile: normalizeProfile(results[0]),
+        sections: results[1],
+        entries: sortEntries(results[2].map(normalizeEntry).filter(function (entry) {
+          return entry.isPublished;
+        }))
+      };
+    },
+
+    saveProfile: async function (profile) {
+      return normalizeProfile(await api.updateProfile(normalizeProfile(profile)));
+    },
+
+    createEntry: async function (entry) {
+      var normalized = normalizeEntry(Object.assign({
+        isPublished: true
+      }, entry), 0);
+      await api.createEntry(normalized);
+      var entries = await api.listEntries();
+      return sortEntries(entries.map(normalizeEntry).filter(function (item) {
+        return item.isPublished;
+      }));
+    },
+
+    updateEntry: async function (id, entry) {
+      var normalized = normalizeEntry(Object.assign({
+        isPublished: true
+      }, entry), 0);
+      await api.updateEntry(id, normalized);
+      var entries = await api.listEntries();
+      return sortEntries(entries.map(normalizeEntry).filter(function (item) {
+        return item.isPublished;
+      }));
+    },
+
+    deleteEntry: async function (id) {
+      await api.deleteEntry(id);
+      var entries = await api.listEntries();
+      return sortEntries(entries.map(normalizeEntry).filter(function (item) {
+        return item.isPublished;
+      }));
+    },
+
+    saveEntries: async function (entries) {
+      var normalized = renumberEntries(entries);
+      return sortEntries((await api.replaceEntries(normalized)).map(normalizeEntry));
+    },
+
+    resetContent: async function () {
+      await api.resetContent();
+    },
+
+    getSession: function () {
+      return api.getSession();
+    },
+
+    loginOwner: function (password) {
+      return api.loginOwner(password);
+    },
+
+    logoutOwner: function () {
+      return api.logoutOwner();
+    }
+  };
+})();
