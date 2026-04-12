@@ -90,7 +90,7 @@
   }
 
   function currentSectionId() {
-    var route = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+    var route = decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, "");
     return sections.some(function (section) {
       return section.id === route;
     }) ? route : "";
@@ -232,17 +232,17 @@
   }
 
   function sectionHref(sectionId) {
-    return "#/" + sectionId;
+    return "/" + sectionId;
   }
 
   function currentPage() {
-    var params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    var params = new URLSearchParams(window.location.search);
     var page = Number(params.get("page") || 1);
     return Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
   }
 
   function sectionPageHref(sectionId, page) {
-    return "#/" + sectionId + (page > 1 ? "?page=" + page : "");
+    return sectionHref(sectionId) + (page > 1 ? "?page=" + page : "");
   }
 
   function renderPagination(sectionId, page, totalPages) {
@@ -308,7 +308,7 @@
     });
     if (section) {
       introRoot.innerHTML =
-        '<p class="kicker"><a href="#">Personal Log</a></p>' +
+        '<p class="kicker"><a href="/">Personal Log</a></p>' +
         '<h1 class="section-page-title">' + escapeHtml(section.title) + "</h1>" +
         '<p>' + escapeHtml(section.note) + "</p>";
       return;
@@ -351,6 +351,55 @@
     editToggle.textContent = isOwner && editMode ? "退出编辑" : "编辑";
     document.body.classList.toggle("is-editing", isOwner && editMode);
     renderOwnerBar();
+  }
+
+  function legacyHashPath() {
+    var hash = window.location.hash || "";
+    if (!hash.startsWith("#/")) {
+      return "";
+    }
+    var path = hash.slice(1);
+    var route = path.replace(/^\//, "").split("?")[0];
+    if (!sections.some(function (section) {
+      return section.id === route;
+    })) {
+      return "";
+    }
+    return path;
+  }
+
+  function redirectLegacyHashRoute() {
+    var path = legacyHashPath();
+    if (path) {
+      window.history.replaceState(null, "", path);
+    }
+  }
+
+  function internalRouteHref(anchor) {
+    if (!anchor || anchor.target || anchor.hasAttribute("download")) {
+      return "";
+    }
+    var url = new URL(anchor.href, window.location.origin);
+    if (url.origin !== window.location.origin) {
+      return "";
+    }
+    var route = decodeURIComponent(url.pathname).replace(/^\/+|\/+$/g, "");
+    if (url.pathname === "/" || sections.some(function (section) {
+      return section.id === route;
+    })) {
+      return url.pathname + url.search;
+    }
+    return "";
+  }
+
+  function navigateTo(path) {
+    if (path === window.location.pathname + window.location.search) {
+      return;
+    }
+    window.history.pushState(null, "", path);
+    closeEntryModal();
+    closeDeleteModal();
+    render();
   }
 
   async function saveEntries(nextEntries) {
@@ -488,6 +537,14 @@
   }
 
   document.addEventListener("click", function (event) {
+    var anchor = event.target.closest("a");
+    var routeHref = internalRouteHref(anchor);
+    if (routeHref) {
+      event.preventDefault();
+      navigateTo(routeHref);
+      return;
+    }
+
     var entryItem = event.target.closest("[data-entry-id]");
 
     if (event.target.matches("[data-profile-edit]")) {
@@ -722,7 +779,7 @@
     }
   });
 
-  window.addEventListener("hashchange", function () {
+  window.addEventListener("popstate", function () {
     closeEntryModal();
     closeDeleteModal();
     render();
@@ -731,6 +788,7 @@
   void (async function init() {
     try {
       await loadPageData();
+      redirectLegacyHashRoute();
       await loadOwnerSession();
       render();
     } catch (error) {

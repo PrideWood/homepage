@@ -1,3 +1,17 @@
 {
-  "devCommand": null
+  "devCommand": null,
+  "rewrites": [
+    {
+      "source": "/want",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/doing",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/done",
+      "destination": "/index.html"
+    }
+  ]
 }
