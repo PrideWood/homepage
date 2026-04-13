@@ -1,0 +1,18 @@
+{
+  "name": "Dacnote",
+  "short_name": "Dacnote",
+  "description": "一个安静的小主页，用来放置长期项目、创作入口和生活里的轻量记录。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f3e8",
+  "theme_color": "#f7f3e8",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -8,6 +8,7 @@
   var editingProfile = false;
   var entriesPerPage = 10;
   var pendingDeleteId = "";
+  var skeletonTimer = 0;
 
   var profileRoot = document.querySelector("[data-profile]");
   var introRoot = document.querySelector("[data-records-intro]");
@@ -96,6 +97,13 @@
     }) ? route : "";
   }
 
+  function routeSectionId(sectionList) {
+    var route = decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, "");
+    return sectionList.some(function (section) {
+      return section.id === route;
+    }) ? route : "";
+  }
+
   async function loadPageData() {
     var data = await store.loadPageData();
     profile = data.profile;
@@ -161,11 +169,125 @@
   }
 
   function renderProfile() {
+    profileRoot.classList.remove("is-skeleton", "is-mobile-skeleton");
     if (isOwner && editMode && editingProfile) {
       renderProfileForm();
     } else {
       renderProfileView();
     }
+  }
+
+  function skeletonBar(className) {
+    return '<span class="skeleton-bar ' + className + '"></span>';
+  }
+
+  function skeletonEntry(index, mobile) {
+    var titleClass = index % 3 === 0 ? "skeleton-title is-wide" : "skeleton-title";
+    var descClass = index % 2 === 0 ? "skeleton-desc" : "skeleton-desc is-short";
+    var description = mobile ? "" : skeletonBar(descClass);
+    var entryClass = mobile ? "entry-item skeleton-entry skeleton-mobile-entry" : "entry-item skeleton-entry";
+    return (
+      '<li class="' + entryClass + '" aria-hidden="true">' +
+      '<div class="entry-main">' +
+      skeletonBar(titleClass) +
+      description +
+      "</div>" +
+      '<div class="entry-meta">' +
+      skeletonBar("skeleton-date") +
+      skeletonBar("skeleton-tags") +
+      "</div>" +
+      "</li>"
+    );
+  }
+
+  function skeletonEntryList(count) {
+    var mobile = isMobileViewport();
+    var items = [];
+    for (var index = 0; index < count; index += 1) {
+      items.push(skeletonEntry(index, mobile));
+    }
+    return items.join("");
+  }
+
+  function fallbackSections() {
+    return sections.length ? sections : window.HomepageContent.sections;
+  }
+
+  function renderProfileSkeleton() {
+    profileRoot.classList.toggle("is-mobile-skeleton", isMobileViewport());
+    profileRoot.classList.add("is-skeleton");
+    profileRoot.innerHTML =
+      '<span class="skeleton-avatar"></span>' +
+      '<div class="profile-body">' +
+      skeletonBar("skeleton-label") +
+      skeletonBar("skeleton-name") +
+      skeletonBar("skeleton-profile-line") +
+      skeletonBar("skeleton-profile-line is-short") +
+      '<div class="profile-links skeleton-links">' +
+      skeletonBar("skeleton-link") +
+      skeletonBar("skeleton-link") +
+      skeletonBar("skeleton-link is-short") +
+      "</div>" +
+      "</div>";
+  }
+
+  function renderIntroSkeleton(routeSection) {
+    introRoot.classList.toggle("is-mobile-skeleton", isMobileViewport());
+    introRoot.classList.add("is-skeleton");
+    if (routeSection) {
+      introRoot.innerHTML =
+        skeletonBar("skeleton-kicker") +
+        skeletonBar("skeleton-page-title");
+      return;
+    }
+    introRoot.innerHTML =
+      '<div class="intro-line">' +
+      skeletonBar("skeleton-intro") +
+      "</div>";
+  }
+
+  function renderSkeletonSection(section, isHome) {
+    var mobile = isMobileViewport();
+    var head = isHome
+      ? '<div class="section-head skeleton-section-head">' +
+        skeletonBar("skeleton-section-title") +
+        skeletonBar("skeleton-more") +
+        "</div>"
+      : "";
+    var pager = !isHome
+      ? '<nav class="pagination skeleton-pagination" aria-hidden="true">' +
+        skeletonBar("skeleton-page-button") +
+        skeletonBar("skeleton-page-dot") +
+        skeletonBar("skeleton-page-dot") +
+        skeletonBar("skeleton-page-button") +
+        "</nav>"
+      : "";
+    var sectionClass = mobile ? "record-section skeleton-section skeleton-mobile-section" : "record-section skeleton-section";
+    return (
+      '<section class="' + sectionClass + '" data-section-id="' + escapeHtml(section.id) + '">' +
+      head +
+      '<ol class="entry-list">' + skeletonEntryList(isHome ? 3 : entriesPerPage) + "</ol>" +
+      pager +
+      "</section>"
+    );
+  }
+
+  function renderContentSkeleton() {
+    var sourceSections = fallbackSections();
+    var routeSection = routeSectionId(sourceSections);
+    var isHome = !routeSection;
+    var visibleSections = isHome
+      ? sourceSections
+      : sourceSections.filter(function (section) {
+        return section.id === routeSection;
+      });
+    renderIntroSkeleton(routeSection);
+    sectionsRoot.classList.add("is-skeleton");
+    sectionsRoot.classList.toggle("is-mobile-skeleton", isMobileViewport());
+    sectionsRoot.innerHTML = visibleSections.map(function (section) {
+      return renderSkeletonSection(section, isHome);
+    }).join("");
+    yearRoot.textContent = new Date().getFullYear();
   }
 
   function entryFields(entry, sectionId) {
@@ -279,6 +401,9 @@
     var moreLink = isHome && sectionEntries.length > 3
       ? '<a class="more-link" href="' + sectionHref(section.id) + '">查看更多</a>'
       : "";
+    var sectionNote = section.note
+      ? '<p>' + escapeHtml(section.note) + "</p>"
+      : "";
     var pagination = isHome ? "" : renderPagination(section.id, page, totalPages);
     var body = visibleEntries.length
       ? visibleEntries.map(function (entry, index) {
@@ -292,7 +417,7 @@
       (isDetail ? "" :
       '<div class="section-head">' +
       '<h2><a href="' + sectionHref(section.id) + '">' + escapeHtml(section.title) + "</a></h2>" +
-      '<p>' + escapeHtml(section.note) + "</p>" +
+      sectionNote +
       moreLink +
       "</div>") +
       '<ol class="entry-list">' + body + "</ol>" +
@@ -302,15 +427,19 @@
   }
 
   function renderIntro() {
+    introRoot.classList.remove("is-skeleton", "is-mobile-skeleton");
     var routeSection = currentSectionId();
     var section = sections.find(function (item) {
       return item.id === routeSection;
     });
     if (section) {
+      var note = section.note
+        ? '<p>' + escapeHtml(section.note) + "</p>"
+        : "";
       introRoot.innerHTML =
         '<p class="kicker"><a href="/">Personal Log</a></p>' +
         '<h1 class="section-page-title">' + escapeHtml(section.title) + "</h1>" +
-        '<p>' + escapeHtml(section.note) + "</p>";
+        note;
       return;
     }
 
@@ -338,6 +467,8 @@
   }
 
   function render() {
+    window.clearTimeout(skeletonTimer);
+    sectionsRoot.classList.remove("is-skeleton", "is-mobile-skeleton");
     renderProfile();
     renderIntro();
     var routeSection = currentSectionId();
@@ -351,6 +482,14 @@
     editToggle.textContent = isOwner && editMode ? "退出编辑" : "编辑";
     document.body.classList.toggle("is-editing", isOwner && editMode);
     renderOwnerBar();
+  }
+
+  function renderAfterSkeleton(delay) {
+    window.clearTimeout(skeletonTimer);
+    renderContentSkeleton();
+    skeletonTimer = window.setTimeout(function () {
+      render();
+    }, delay || 180);
   }
 
   function legacyHashPath() {
@@ -399,27 +538,51 @@
     window.history.pushState(null, "", path);
     closeEntryModal();
     closeDeleteModal();
-    render();
+    renderAfterSkeleton();
   }
 
   async function saveEntries(nextEntries) {
-    entries = await store.saveEntries(nextEntries);
-    render();
+    renderContentSkeleton();
+    try {
+      entries = await store.saveEntries(nextEntries);
+      render();
+    } catch (error) {
+      render();
+      throw error;
+    }
   }
 
   async function createEntry(entry) {
-    entries = await store.createEntry(entry);
-    render();
+    renderContentSkeleton();
+    try {
+      entries = await store.createEntry(entry);
+      render();
+    } catch (error) {
+      render();
+      throw error;
+    }
   }
 
   async function updateEntry(id, entry) {
-    entries = await store.updateEntry(id, entry);
-    render();
+    renderContentSkeleton();
+    try {
+      entries = await store.updateEntry(id, entry);
+      render();
+    } catch (error) {
+      render();
+      throw error;
+    }
   }
 
   async function deleteEntry(id) {
-    entries = await store.deleteEntry(id);
-    render();
+    renderContentSkeleton();
+    try {
+      entries = await store.deleteEntry(id);
+      render();
+    } catch (error) {
+      render();
+      throw error;
+    }
   }
 
   function entryFromForm(form) {
@@ -499,9 +662,14 @@
     loginModal.hidden = true;
   }
 
+  function isMobileViewport() {
+    return window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
+  }
+
   function openEntryModal(sectionId) {
     document.getElementById("entry-modal-title").textContent = "新增记录";
     modalEntryForm.innerHTML = entryFields(null, sectionId || currentSectionId() || "want");
+    entryModal.classList.toggle("is-mobile-entry", isMobileViewport());
     entryModal.hidden = false;
     modalEntryForm.elements.title.focus();
   }
@@ -513,12 +681,14 @@
       date: entry.date
     });
     modalEntryForm.innerHTML = entryFields(entry);
+    entryModal.classList.toggle("is-mobile-entry", isMobileViewport());
     entryModal.hidden = false;
     modalEntryForm.elements.title.focus();
   }
 
   function closeEntryModal() {
     entryModal.hidden = true;
+    entryModal.classList.remove("is-mobile-entry");
     modalEntryForm.innerHTML = "";
   }
 
@@ -782,11 +952,13 @@
   window.addEventListener("popstate", function () {
     closeEntryModal();
     closeDeleteModal();
-    render();
+    renderAfterSkeleton();
   });
 
   void (async function init() {
     try {
+      renderProfileSkeleton();
+      renderContentSkeleton();
       await loadPageData();
       redirectLegacyHashRoute();
       await loadOwnerSession();

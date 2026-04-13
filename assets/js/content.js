@@ -12,14 +12,15 @@
         { label: "哔哩哔哩", href: "https://space.bilibili.com/28065777" },
         { label: "豆瓣", href: "https://www.douban.com/people/PW2018/" },
         { label: "小红书", href: "https://www.xiaohongshu.com/user/profile/5db8680b0000000001000e14" },
-        { label: "公众号", href: "https://mp.weixin.qq.com/mp/profile_ext?action=home&__biz=MzI5MzQ5NjE3OA==&scene=124#wechat_redirect" }
+        { label: "公众号", href: "https://mp.weixin.qq.com/mp/profile_ext?action=home&__biz=MzI5MzQ5NjE3OA==&scene=124#wechat_redirect" },
+        { label: "博客", href: "https://dacnote.cn" }
       ]
     },
 
     sections: [
-      { id: "want", title: "想做", note: "还在脑海里发酵，先放在这里。" },
-      { id: "doing", title: "在做", note: "正在推进，可能缓慢，但仍然算数。" },
-      { id: "done", title: "做过", note: "完成过、发布过，或阶段性告一段落。" }
+      { id: "want", title: "想做" },
+      { id: "doing", title: "在做" },
+      { id: "done", title: "做过" }
     ],
 
     entries: [
