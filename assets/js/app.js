@@ -332,12 +332,16 @@
       ? '<span class="entry-tags">' + entry.tags.map(escapeHtml).join(" / ") + "</span>"
       : "";
     var date = entry.date ? '<time>' + escapeHtml(entry.date) + "</time>" : "";
+    var previousEntry = sectionEntries[index - 1];
+    var nextEntry = sectionEntries[index + 1];
+    var canMoveUp = Boolean(previousEntry) && previousEntry.date === entry.date;
+    var canMoveDown = Boolean(nextEntry) && nextEntry.date === entry.date;
     var controls = isOwner && editMode
       ? '<div class="entry-actions">' +
         '<button class="text-button" type="button" data-entry-edit>编辑</button>' +
         '<button class="text-button" type="button" data-entry-delete>删除</button>' +
-        '<button class="text-button" type="button" data-entry-up' + (index === 0 ? " disabled" : "") + '>上移</button>' +
-        '<button class="text-button" type="button" data-entry-down' + (index === sectionEntries.length - 1 ? " disabled" : "") + '>下移</button>' +
+        '<button class="text-button" type="button" data-entry-up' + (canMoveUp ? "" : " disabled") + '>上移</button>' +
+        '<button class="text-button" type="button" data-entry-down' + (canMoveDown ? "" : " disabled") + '>下移</button>' +
         "</div>"
       : "";
 
@@ -590,15 +594,28 @@
     var existing = entries.find(function (entry) {
       return entry.id === id;
     });
+    var selectedSection = form.elements.section.value;
+    var selectedDate = form.elements.date.value.trim();
+    var nextSortOrder = existing ? existing.sortOrder : 0;
+    if (!existing) {
+      var sameDayEntries = entries.filter(function (entry) {
+        return entry.section === selectedSection && entry.date === selectedDate;
+      });
+      nextSortOrder = sameDayEntries.length
+        ? Math.min.apply(null, sameDayEntries.map(function (entry) {
+          return Number(entry.sortOrder) || 0;
+        })) - 1
+        : 0;
+    }
     var entry = {
       id: id || "entry-" + Date.now(),
       title: form.elements.title.value.trim(),
       description: form.elements.description.value.trim(),
-      section: form.elements.section.value,
+      section: selectedSection,
       link: form.elements.link.value.trim(),
       tags: tagsFromText(form.elements.tags.value),
-      date: form.elements.date.value.trim(),
-      sortOrder: existing ? existing.sortOrder : entries.length + 1
+      date: selectedDate,
+      sortOrder: nextSortOrder
     };
     console.debug("Entry form submit date", {
       id: entry.id,
@@ -626,15 +643,18 @@
     }
 
     var target = sectionEntries[targetIndex];
-    var nextEntries = entries.map(function (entry) {
-      if (entry.id === current.id) {
-        entry.sortOrder = target.sortOrder;
-      }
-      if (entry.id === target.id) {
-        entry.sortOrder = current.sortOrder;
-      }
-      return entry;
+    var nextEntries = entries.slice();
+    var currentGlobalIndex = nextEntries.findIndex(function (entry) {
+      return entry.id === current.id;
     });
+    var targetGlobalIndex = nextEntries.findIndex(function (entry) {
+      return entry.id === target.id;
+    });
+    if (currentGlobalIndex < 0 || targetGlobalIndex < 0) {
+      return;
+    }
+    nextEntries[currentGlobalIndex] = target;
+    nextEntries[targetGlobalIndex] = current;
     saveEntries(nextEntries);
   }
 

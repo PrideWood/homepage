@@ -222,6 +222,14 @@
     },
 
     replaceEntries: async function (entries) {
+      if (config.dataSource === "baserow") {
+        throw new Error("Baserow writes must go through the protected /api/entries endpoint.");
+      }
+      if (config.dataSource === "api") {
+        return Promise.all(entries.map(function (entry) {
+          return updateApiEntry(entry.id, entry);
+        }));
+      }
       writeJson(config.localStorageKeys.entries, entries);
       return entries;
     },

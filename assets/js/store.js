@@ -57,12 +57,40 @@
     };
   }
 
+  function sectionRank(section) {
+    var ranks = {
+      want: 1,
+      doing: 2,
+      done: 3
+    };
+    return ranks[section] || 99;
+  }
+
+  function parseDateValue(value) {
+    var text = normalizeDate(value);
+    if (!text) {
+      return -Infinity;
+    }
+    var time = Date.parse(text + "T00:00:00");
+    return Number.isFinite(time) ? time : -Infinity;
+  }
+
   function sortEntries(entries) {
     return entries.slice().sort(function (a, b) {
-      if (a.section === b.section) {
+      if (a.section !== b.section) {
+        return sectionRank(a.section) - sectionRank(b.section);
+      }
+
+      var dateDiff = parseDateValue(b.date) - parseDateValue(a.date);
+      if (dateDiff !== 0) {
+        return dateDiff;
+      }
+
+      if (a.sortOrder !== b.sortOrder) {
         return a.sortOrder - b.sortOrder;
       }
-      return a.section.localeCompare(b.section);
+
+      return String(a.id).localeCompare(String(b.id));
     });
   }
 
