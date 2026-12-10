@@ -26,6 +26,9 @@
   var catalogNav = document.querySelector("[data-catalog-nav]");
   var toolSearch = document.querySelector("[data-tool-search]");
   var toolSort = document.querySelector("[data-tool-sort]");
+  var sortToggle = toolSort.querySelector("summary");
+  var sortOptions = toolSort.querySelectorAll("[data-sort-mode]");
+  var sortMode = "default";
   var yearRoot = document.querySelector("[data-year]");
   var editToggle = document.querySelector("[data-edit-toggle]");
   var entryModal = document.querySelector("[data-entry-modal]");
@@ -346,7 +349,7 @@
       ? '<div class="entry-actions">' +
         '<button class="text-button" type="button" data-entry-edit>编辑</button>' +
         '<button class="text-button" type="button" data-entry-delete>删除</button>' +
-        (searchQuery() || toolSort.value !== "default" ? "" :
+        (searchQuery() || sortMode !== "default" ? "" :
           '<button class="text-button" type="button" data-entry-up' + (canMoveUp ? "" : " disabled") + '>上移</button>' +
           '<button class="text-button" type="button" data-entry-down' + (canMoveDown ? "" : " disabled") + '>下移</button>') +
         "</div>"
@@ -427,7 +430,7 @@
     var sectionEntries = entries.filter(function (entry) {
       return entry.section === section.id && (!query || [entry.title, entry.description].concat(entry.tags).join(" ").toLowerCase().includes(query));
     });
-    sectionEntries = store.sortForDisplay(sectionEntries, toolSort.value);
+    sectionEntries = store.sortForDisplay(sectionEntries, sortMode);
     var routeSection = currentSectionId();
     var isHome = !routeSection;
     var page = isHome || query ? 1 : currentPage();
@@ -991,7 +994,17 @@
     }
   });
 
-  toolSort.addEventListener("change", function () {
+  toolSort.addEventListener("click", function (event) {
+    var option = event.target.closest("[data-sort-mode]");
+    if (!option) return;
+    var nextMode = option.dataset.sortMode;
+    toolSort.open = false;
+    sortToggle.focus();
+    if (nextMode === sortMode) return;
+    sortMode = nextMode;
+    sortOptions.forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button === option));
+    });
     if (currentPage() > 1) {
       var url = new URL(window.location.href);
       url.searchParams.delete("page");
@@ -1000,6 +1013,16 @@
     if (profile && !sectionsRoot.hasAttribute("aria-busy")) {
       renderCatalog();
     }
+  });
+
+  document.addEventListener("click", function (event) {
+    if (toolSort.open && !toolSort.contains(event.target)) toolSort.open = false;
+  });
+  toolSort.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || !toolSort.open) return;
+    event.preventDefault();
+    toolSort.open = false;
+    sortToggle.focus();
   });
 
   toolSearch.addEventListener("input", function () {
