@@ -8,11 +8,23 @@
   var editingProfile = false;
   var entriesPerPage = 10;
   var pendingDeleteId = "";
-  var skeletonTimer = 0;
+  var catalogOrder = ["done", "doing", "want"];
+  var catalogLabels = { done: "已完成", doing: "在做", want: "想做" };
+  var coverThemes = [
+    { match: /\bpinwall\b/i, motif: "pinwall", marks: ["", "", "", "", ""] },
+    { match: /数字花园|digital garden/i, motif: "garden", marks: ["✳", "✤", "✦"] },
+    { match: /deckdown|markdown|\bslides?\b|演示|幻灯|排版/i, motif: "slides", marks: ["#", "M↓"] },
+    { match: /textlingo|语言|翻译|单词|translat/i, motif: "type", marks: ["Aa", "文"] },
+    { match: /bilinote|音频|视频|转写|audio|video/i, motif: "wave", marks: ["▶"] },
+    { match: /笔记|便签|看板|\bnotes?\b|\bboard\b/i, motif: "notes", marks: ["✳", "+", "¶"] },
+    { match: /投票|问卷|表单|\bpoll\b|\bform\b/i, motif: "poll", marks: ["✓", "✓", "×"] }
+  ];
 
   var profileRoot = document.querySelector("[data-profile]");
   var introRoot = document.querySelector("[data-records-intro]");
   var sectionsRoot = document.querySelector("[data-sections]");
+  var catalogNav = document.querySelector("[data-catalog-nav]");
+  var toolSearch = document.querySelector("[data-tool-search]");
   var yearRoot = document.querySelector("[data-year]");
   var editToggle = document.querySelector("[data-edit-toggle]");
   var entryModal = document.querySelector("[data-entry-modal]");
@@ -34,16 +46,7 @@
   }
 
   function attrs(entry) {
-    return [
-      'data-entry-id="' + escapeHtml(entry.id) + '"',
-      'data-id="' + escapeHtml(entry.id) + '"',
-      'data-title="' + escapeHtml(entry.title) + '"',
-      'data-description="' + escapeHtml(entry.description) + '"',
-      'data-section="' + escapeHtml(entry.section) + '"',
-      'data-link="' + escapeHtml(entry.link) + '"',
-      'data-tags="' + escapeHtml(entry.tags.join(", ")) + '"',
-      'data-date="' + escapeHtml(entry.date) + '"'
-    ].join(" ");
+    return 'data-entry-id="' + escapeHtml(entry.id) + '" data-section="' + escapeHtml(entry.section) + '"';
   }
 
   function linksToText(links) {
@@ -91,10 +94,7 @@
   }
 
   function currentSectionId() {
-    var route = decodeURIComponent(window.location.pathname).replace(/^\/+|\/+$/g, "");
-    return sections.some(function (section) {
-      return section.id === route;
-    }) ? route : "";
+    return routeSectionId(sections);
   }
 
   function routeSectionId(sectionList) {
@@ -127,11 +127,20 @@
     }
   }
 
-  function renderLinks(links, compact) {
+  function publicHref(value) {
+    try {
+      var url = new URL(value, window.location.origin);
+      return value && (url.protocol === "https:" || url.protocol === "http:") ? url.href : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function renderLinks(links) {
     return links
       .map(function (link) {
-        var className = compact ? "top-link" : "profile-link";
-        return '<a class="' + className + '" href="' + escapeHtml(link.href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(link.label) + "</a>";
+        var href = publicHref(link.href);
+        return href ? '<a class="profile-link" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(link.label) + "</a>" : "";
       })
       .join("");
   }
@@ -142,14 +151,10 @@
       : "";
 
     profileRoot.innerHTML =
-      '<img class="profile-avatar" src="' + escapeHtml(profile.avatar) + '" alt="' + escapeHtml(profile.name) + '" />' +
+      '<img class="profile-avatar" src="' + escapeHtml(publicHref(profile.avatar) || "/profile.jpg") + '" alt="" width="44" height="44" />' +
       '<div class="profile-body">' +
-      '<p class="profile-label">个人信息</p>' +
       '<h2>' + escapeHtml(profile.name) + "</h2>" +
-      '<p class="tagline">' + escapeHtml(profile.tagline) + "</p>" +
-      '<p class="bio">' + escapeHtml(profile.bio) + "</p>" +
-      '<p class="profile-meta">' + escapeHtml(profile.location) + "</p>" +
-      '<div class="profile-links">' + renderLinks(profile.links, false) + "</div>" +
+      '<div class="profile-links">' + renderLinks(profile.links) + "</div>" +
       editAction +
       "</div>";
   }
@@ -159,10 +164,6 @@
       '<form class="profile-form" data-profile-form>' +
       '<label>名称<input name="name" type="text" value="' + escapeHtml(profile.name) + '" required /></label>' +
       '<label>头像路径<input name="avatar" type="text" value="' + escapeHtml(profile.avatar) + '" /></label>' +
-      '<label>签名<input name="tagline" type="text" value="' + escapeHtml(profile.tagline) + '" /></label>' +
-      '<label>位置<input name="location" type="text" value="' + escapeHtml(profile.location) + '" /></label>' +
-      '<label>简介<textarea name="bio" rows="4">' + escapeHtml(profile.bio) + "</textarea></label>" +
-      '<label>首页说明<textarea name="intro" rows="3">' + escapeHtml(profile.intro) + "</textarea></label>" +
       '<label>链接，每行一个：名称 | URL<textarea name="links" rows="6">' + escapeHtml(linksToText(profile.links)) + "</textarea></label>" +
       '<div class="form-actions"><button class="small-button primary-small" type="submit">保存</button><button class="small-button" type="button" data-profile-cancel>取消</button></div>' +
       "</form>";
@@ -181,30 +182,24 @@
     return '<span class="skeleton-bar ' + className + '"></span>';
   }
 
-  function skeletonEntry(index, mobile) {
+  function skeletonEntry(index) {
     var titleClass = index % 3 === 0 ? "skeleton-title is-wide" : "skeleton-title";
     var descClass = index % 2 === 0 ? "skeleton-desc" : "skeleton-desc is-short";
-    var description = mobile ? "" : skeletonBar(descClass);
-    var entryClass = mobile ? "entry-item skeleton-entry skeleton-mobile-entry" : "entry-item skeleton-entry";
     return (
-      '<li class="' + entryClass + '" aria-hidden="true">' +
+      '<li class="entry-item skeleton-entry" aria-hidden="true">' +
+      '<div class="skeleton-preview"></div>' +
       '<div class="entry-main">' +
       skeletonBar(titleClass) +
-      description +
-      "</div>" +
-      '<div class="entry-meta">' +
-      skeletonBar("skeleton-date") +
-      skeletonBar("skeleton-tags") +
+      skeletonBar(descClass) +
       "</div>" +
       "</li>"
     );
   }
 
   function skeletonEntryList(count) {
-    var mobile = isMobileViewport();
     var items = [];
     for (var index = 0; index < count; index += 1) {
-      items.push(skeletonEntry(index, mobile));
+      items.push(skeletonEntry(index));
     }
     return items.join("");
   }
@@ -219,10 +214,7 @@
     profileRoot.innerHTML =
       '<span class="skeleton-avatar"></span>' +
       '<div class="profile-body">' +
-      skeletonBar("skeleton-label") +
       skeletonBar("skeleton-name") +
-      skeletonBar("skeleton-profile-line") +
-      skeletonBar("skeleton-profile-line is-short") +
       '<div class="profile-links skeleton-links">' +
       skeletonBar("skeleton-link") +
       skeletonBar("skeleton-link") +
@@ -231,23 +223,13 @@
       "</div>";
   }
 
-  function renderIntroSkeleton(routeSection) {
+  function renderIntroSkeleton() {
     introRoot.classList.toggle("is-mobile-skeleton", isMobileViewport());
     introRoot.classList.add("is-skeleton");
-    if (routeSection) {
-      introRoot.innerHTML =
-        skeletonBar("skeleton-kicker") +
-        skeletonBar("skeleton-page-title");
-      return;
-    }
-    introRoot.innerHTML =
-      '<div class="intro-line">' +
-      skeletonBar("skeleton-intro") +
-      "</div>";
+    introRoot.innerHTML = skeletonBar("skeleton-page-title");
   }
 
-  function renderSkeletonSection(section, isHome) {
-    var mobile = isMobileViewport();
+  function renderSkeletonSection(isHome) {
     var head = isHome
       ? '<div class="section-head skeleton-section-head">' +
         skeletonBar("skeleton-section-title") +
@@ -262,11 +244,10 @@
         skeletonBar("skeleton-page-button") +
         "</nav>"
       : "";
-    var sectionClass = mobile ? "record-section skeleton-section skeleton-mobile-section" : "record-section skeleton-section";
     return (
-      '<section class="' + sectionClass + '" data-section-id="' + escapeHtml(section.id) + '">' +
+      '<section class="record-section skeleton-section" aria-hidden="true">' +
       head +
-      '<ol class="entry-list">' + skeletonEntryList(isHome ? 3 : entriesPerPage) + "</ol>" +
+      '<ol class="entry-list">' + skeletonEntryList(3) + "</ol>" +
       pager +
       "</section>"
     );
@@ -277,15 +258,16 @@
     var routeSection = routeSectionId(sourceSections);
     var isHome = !routeSection;
     var visibleSections = isHome
-      ? sourceSections
+      ? orderedSections(sourceSections)
       : sourceSections.filter(function (section) {
         return section.id === routeSection;
       });
-    renderIntroSkeleton(routeSection);
+    renderIntroSkeleton();
+    sectionsRoot.setAttribute("aria-busy", "true");
     sectionsRoot.classList.add("is-skeleton");
     sectionsRoot.classList.toggle("is-mobile-skeleton", isMobileViewport());
-    sectionsRoot.innerHTML = visibleSections.map(function (section) {
-      return renderSkeletonSection(section, isHome);
+    sectionsRoot.innerHTML = visibleSections.map(function () {
+      return renderSkeletonSection(isHome);
     }).join("");
     yearRoot.textContent = new Date().getFullYear();
   }
@@ -305,54 +287,81 @@
       '<input type="hidden" name="id" value="' + escapeHtml(current.id) + '" />' +
       '<input type="hidden" name="section" value="' + escapeHtml(current.section) + '" />' +
       '<div class="form-row">' +
-      '<label>分区' + sectionPicker(current.section) + "</label>" +
+      '<div class="field-group"><span id="entry-section-label">状态</span>' + sectionPicker(current.section) + "</div>" +
       '<label>日期<input name="date" type="date" value="' + escapeHtml(current.date) + '" /></label>' +
       "</div>" +
       '<label>标题<input name="title" type="text" value="' + escapeHtml(current.title) + '" required /></label>' +
-      '<label>简短说明<textarea name="description" rows="3" required>' + escapeHtml(current.description) + "</textarea></label>" +
+      '<label>工具简介<textarea name="description" rows="3">' + escapeHtml(current.description) + "</textarea></label>" +
       '<label>标签，用逗号分隔<input name="tags" type="text" value="' + escapeHtml(current.tags.join(", ")) + '" /></label>' +
-      '<label>链接<input name="link" type="text" value="' + escapeHtml(current.link) + '" /></label>' +
+      '<label>应用链接<input name="link" type="text" inputmode="url" value="' + escapeHtml(current.link) + '" /></label>' +
       '<p class="form-status" data-form-status></p>' +
       '<div class="form-actions"><button class="small-button primary-small" type="submit">保存</button><button class="small-button" type="button" data-form-cancel>取消</button></div>'
     );
   }
 
   function sectionPicker(current) {
-    return '<div class="section-picker" data-section-picker>' + sections.map(function (section) {
+    return '<div class="section-picker" role="group" aria-labelledby="entry-section-label">' + orderedSections(sections).map(function (section) {
       var selected = section.id === current ? ' aria-pressed="true"' : ' aria-pressed="false"';
-      return '<button class="section-choice" type="button" data-section-choice="' + escapeHtml(section.id) + '"' + selected + ">" + escapeHtml(section.title) + "</button>";
+      return '<button class="section-choice" type="button" data-section-choice="' + escapeHtml(section.id) + '"' + selected + ">" + catalogLabels[section.id] + "</button>";
     }).join("") + "</div>";
   }
 
+  function renderCover(entry) {
+    var details = [entry.title].concat(entry.tags, entry.description).join(" ");
+    var design = coverThemes.find(function (theme) {
+      return theme.match.test(entry.title);
+    }) || coverThemes.find(function (theme) {
+      return theme.match.test(details);
+    });
+    var initial = Array.from(entry.title.trim())[0] || "✳";
+    var marks = design ? design.marks : [initial.toUpperCase()];
+    var motif = design ? design.motif : "initial";
+    var artwork = marks.map(function (mark) {
+      return '<span class="cover-mark">' + escapeHtml(mark) + '</span>';
+    }).join("");
+    if (motif === "wave") {
+      artwork = '<span class="wave-bars">' + [12, 24, 39, 62, 43, 70, 92, 58, 35, 55, 28, 14].map(function (height) {
+        return '<i style="--wave-height:' + height + '%"></i>';
+      }).join("") + '</span>' + artwork;
+    }
+    if (motif !== "pinwall" && motif !== "garden") {
+      var shortName = entry.title.split(/[:：]/, 1)[0].trim();
+      var words = shortName.match(/[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)/g);
+      var monogram = words && words.length > 1
+        ? words.slice(0, 2).map(function (word) { return word[0]; }).join("").toUpperCase()
+        : Array.from(shortName.toUpperCase()).slice(0, 2).join("") || initial;
+      artwork += '<span class="cover-monogram">' + escapeHtml(monogram) + '</span>';
+    }
+    return '<div class="entry-cover cover-' + motif + '" aria-hidden="true">' + artwork + '</div>';
+  }
+
   function renderEntry(entry, index, sectionEntries) {
-    var title = entry.link
-      ? '<a href="' + escapeHtml(entry.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(entry.title) + "</a>"
-      : escapeHtml(entry.title);
-    var tags = entry.tags && entry.tags.length
-      ? '<span class="entry-tags">' + entry.tags.map(escapeHtml).join(" / ") + "</span>"
-      : "";
-    var date = entry.date ? '<time>' + escapeHtml(entry.date) + "</time>" : "";
+    var href = publicHref(entry.link);
     var previousEntry = sectionEntries[index - 1];
     var nextEntry = sectionEntries[index + 1];
-    var canMoveUp = Boolean(previousEntry) && previousEntry.date === entry.date;
-    var canMoveDown = Boolean(nextEntry) && nextEntry.date === entry.date;
+    var canMoveUp = previousEntry && previousEntry.date === entry.date;
+    var canMoveDown = nextEntry && nextEntry.date === entry.date;
     var controls = isOwner && editMode
       ? '<div class="entry-actions">' +
         '<button class="text-button" type="button" data-entry-edit>编辑</button>' +
         '<button class="text-button" type="button" data-entry-delete>删除</button>' +
-        '<button class="text-button" type="button" data-entry-up' + (canMoveUp ? "" : " disabled") + '>上移</button>' +
-        '<button class="text-button" type="button" data-entry-down' + (canMoveDown ? "" : " disabled") + '>下移</button>' +
+        (searchQuery() ? "" :
+          '<button class="text-button" type="button" data-entry-up' + (canMoveUp ? "" : " disabled") + '>上移</button>' +
+          '<button class="text-button" type="button" data-entry-down' + (canMoveDown ? "" : " disabled") + '>下移</button>') +
         "</div>"
       : "";
 
     return (
       '<li class="entry-item" ' + attrs(entry) + '>' +
-      '<div class="entry-main">' +
-      '<h3>' + title + "</h3>" +
-      '<p>' + escapeHtml(entry.description) + "</p>" +
+      (href ? '<a class="entry-link" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" aria-label="打开 ' + escapeHtml(entry.title) + '">' : '<div class="entry-link">') +
+      renderCover(entry) +
+      '<div class="entry-main"><div class="entry-copy">' +
+      '<h3>' + escapeHtml(entry.title) + '</h3>' +
+      (entry.description ? '<p>' + escapeHtml(entry.description) + "</p>" : "") +
+      '</div>' +
+      (href ? '<span class="tool-open" aria-hidden="true">↗</span>' : "") +
+      '</div>' + (href ? '</a>' : '</div>') +
       controls +
-      "</div>" +
-      '<div class="entry-meta">' + date + tags + "</div>" +
       "</li>"
     );
   }
@@ -390,38 +399,61 @@
     return '<nav class="pagination" aria-label="分页">' + items.join("") + "</nav>";
   }
 
+  function orderedSections(source) {
+    return source.slice().sort(function (a, b) {
+      return catalogOrder.indexOf(a.id) - catalogOrder.indexOf(b.id);
+    });
+  }
+
+  function renderCatalogNav() {
+    var active = currentSectionId();
+    var links = [{ id: "", title: "全部工具" }].concat(orderedSections(sections).map(function (section) {
+      return { id: section.id, title: catalogLabels[section.id] };
+    }));
+    catalogNav.innerHTML = links.map(function (item) {
+      var count = item.id ? entries.filter(function (entry) { return entry.section === item.id; }).length : entries.length;
+      return '<a href="' + sectionHref(item.id) + '"' + (active === item.id ? ' aria-current="page"' : "") +
+        '>' + item.title + '<span class="nav-count">' + count + '</span></a>';
+    }).join("");
+  }
+
+  function searchQuery() {
+    return toolSearch.value.trim().toLowerCase();
+  }
+
   function renderSection(section) {
+    var query = searchQuery();
     var sectionEntries = entries.filter(function (entry) {
-      return entry.section === section.id;
+      return entry.section === section.id && (!query || [entry.title, entry.description].concat(entry.tags).join(" ").toLowerCase().includes(query));
     });
     var routeSection = currentSectionId();
     var isHome = !routeSection;
-    var page = isHome ? 1 : currentPage();
+    var page = isHome || query ? 1 : currentPage();
     var totalPages = Math.max(1, Math.ceil(sectionEntries.length / entriesPerPage));
     page = Math.min(page, totalPages);
-    var visibleEntries = isHome
+    var visibleEntries = query ? sectionEntries : isHome
       ? sectionEntries.slice(0, 3)
       : sectionEntries.slice((page - 1) * entriesPerPage, page * entriesPerPage);
-    var moreLink = isHome && sectionEntries.length > 3
-      ? '<a class="more-link" href="' + sectionHref(section.id) + '">查看更多</a>'
+    var moreLink = isHome && !query && sectionEntries.length > 3
+      ? '<a class="more-link" href="' + sectionHref(section.id) + '">查看全部 <span aria-hidden="true">→</span></a>'
       : "";
-    var sectionNote = section.note
-      ? '<p>' + escapeHtml(section.note) + "</p>"
-      : "";
-    var pagination = isHome ? "" : renderPagination(section.id, page, totalPages);
+    var pagination = isHome || query ? "" : renderPagination(section.id, page, totalPages);
     var body = visibleEntries.length
-      ? visibleEntries.map(function (entry, index) {
-        return renderEntry(entry, index, visibleEntries);
+      ? visibleEntries.map(function (entry) {
+        return renderEntry(entry, sectionEntries.indexOf(entry), sectionEntries);
       }).join("")
-      : '<li class="empty-item">暂时还没有记录。</li>';
+      : '<li class="empty-item">这个分类还没有工具。</li>';
+
+    if (query && !visibleEntries.length) {
+      return "";
+    }
 
     var isDetail = !isHome;
     return (
       '<section class="record-section" data-section-id="' + escapeHtml(section.id) + '">' +
       (isDetail ? "" :
       '<div class="section-head">' +
-      '<h2><a href="' + sectionHref(section.id) + '">' + escapeHtml(section.title) + "</a></h2>" +
-      sectionNote +
+      '<h2><a href="' + sectionHref(section.id) + '">' + escapeHtml(catalogLabels[section.id]) + '</a> <span class="section-count">' + sectionEntries.length + '</span></h2>' +
       moreLink +
       "</div>") +
       '<ol class="entry-list">' + body + "</ol>" +
@@ -433,25 +465,9 @@
   function renderIntro() {
     introRoot.classList.remove("is-skeleton", "is-mobile-skeleton");
     var routeSection = currentSectionId();
-    var section = sections.find(function (item) {
-      return item.id === routeSection;
-    });
-    if (section) {
-      var note = section.note
-        ? '<p>' + escapeHtml(section.note) + "</p>"
-        : "";
-      introRoot.innerHTML =
-        '<p class="kicker"><a href="/">Personal Log</a></p>' +
-        '<h1 class="section-page-title">' + escapeHtml(section.title) + "</h1>" +
-        note;
-      return;
-    }
-
     introRoot.innerHTML =
-      '<div class="intro-line">' +
-      '<p>' + escapeHtml(profile.intro) + "</p>" +
-      (isOwner ? '<button class="inline-add" type="button" data-add-entry>新增记录</button>' : "") +
-      "</div>";
+      '<h1>' + (catalogLabels[routeSection] || "我的工具箱") + '</h1>' +
+      (isOwner ? '<button class="small-button primary-small inline-add" type="button" data-add-entry="' + escapeHtml(routeSection) + '">＋ 新增工具</button>' : "");
   }
 
   function renderOwnerBar() {
@@ -467,33 +483,34 @@
     bar.className = "owner-bar";
     bar.dataset.ownerBar = "";
     bar.innerHTML = '<span>编辑模式：修改会保存到当前数据源。</span><button class="text-button" type="button" data-owner-logout>退出登录</button>';
-    document.querySelector(".records").insertBefore(bar, document.querySelector(".records-intro"));
+    document.querySelector(".records").prepend(bar);
   }
 
-  function render() {
-    window.clearTimeout(skeletonTimer);
+  function renderCatalog() {
     sectionsRoot.classList.remove("is-skeleton", "is-mobile-skeleton");
-    renderProfile();
-    renderIntro();
+    sectionsRoot.removeAttribute("aria-busy");
     var routeSection = currentSectionId();
     var visibleSections = routeSection
       ? sections.filter(function (section) {
         return section.id === routeSection;
       })
-      : sections;
-    sectionsRoot.innerHTML = visibleSections.map(renderSection).join("");
-    yearRoot.textContent = new Date().getFullYear();
-    editToggle.textContent = isOwner && editMode ? "退出编辑" : "编辑";
-    document.body.classList.toggle("is-editing", isOwner && editMode);
-    renderOwnerBar();
+      : orderedSections(sections);
+    sectionsRoot.innerHTML = visibleSections.map(renderSection).join("") ||
+      '<p class="empty-item" role="status">没有找到匹配的工具。</p>';
   }
 
-  function renderAfterSkeleton(delay) {
-    window.clearTimeout(skeletonTimer);
-    renderContentSkeleton();
-    skeletonTimer = window.setTimeout(function () {
-      render();
-    }, delay || 180);
+  function render() {
+    renderProfile();
+    renderIntro();
+    renderCatalogNav();
+    renderCatalog();
+    yearRoot.textContent = new Date().getFullYear();
+    var editLabel = isOwner ? (editMode ? "退出编辑" : "编辑工具") : "站长登录";
+    editToggle.setAttribute("aria-label", editLabel);
+    editToggle.title = editLabel;
+    editToggle.dataset.mode = isOwner ? (editMode ? "active" : "edit") : "login";
+    document.body.classList.toggle("is-editing", isOwner && editMode);
+    renderOwnerBar();
   }
 
   function legacyHashPath() {
@@ -542,7 +559,12 @@
     window.history.pushState(null, "", path);
     closeEntryModal();
     closeDeleteModal();
-    renderAfterSkeleton();
+    toolSearch.value = "";
+    if (profile) {
+      render();
+    } else {
+      renderContentSkeleton();
+    }
   }
 
   async function saveEntries(nextEntries) {
@@ -592,7 +614,7 @@
   function entryFromForm(form) {
     var id = form.elements.id.value;
     var existing = entries.find(function (entry) {
-      return entry.id === id;
+      return String(entry.id) === id;
     });
     var selectedSection = form.elements.section.value;
     var selectedDate = form.elements.date.value.trim();
@@ -626,7 +648,7 @@
 
   function moveEntry(id, direction) {
     var current = entries.find(function (entry) {
-      return entry.id === id;
+      return String(entry.id) === id;
     });
     if (!current) {
       return;
@@ -635,10 +657,10 @@
       return entry.section === current.section;
     });
     var index = sectionEntries.findIndex(function (entry) {
-      return entry.id === id;
+      return entry === current;
     });
     var targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= sectionEntries.length) {
+    if (targetIndex < 0 || targetIndex >= sectionEntries.length || sectionEntries[targetIndex].date !== current.date) {
       return;
     }
 
@@ -655,7 +677,10 @@
     }
     nextEntries[currentGlobalIndex] = target;
     nextEntries[targetGlobalIndex] = current;
-    saveEntries(nextEntries);
+    void saveEntries(nextEntries).catch(function (error) {
+      console.error(error);
+      window.alert("调整顺序失败，请重试。");
+    });
   }
 
   editToggle.addEventListener("click", function () {
@@ -683,19 +708,19 @@
   }
 
   function isMobileViewport() {
-    return window.matchMedia && window.matchMedia("(max-width: 820px)").matches;
+    return window.matchMedia("(max-width: 680px)").matches;
   }
 
   function openEntryModal(sectionId) {
-    document.getElementById("entry-modal-title").textContent = "新增记录";
-    modalEntryForm.innerHTML = entryFields(null, sectionId || currentSectionId() || "want");
+    document.getElementById("entry-modal-title").textContent = "新增工具";
+    modalEntryForm.innerHTML = entryFields(null, sectionId || currentSectionId() || "doing");
     entryModal.classList.toggle("is-mobile-entry", isMobileViewport());
     entryModal.hidden = false;
     modalEntryForm.elements.title.focus();
   }
 
   function openEditModal(entry) {
-    document.getElementById("entry-modal-title").textContent = "编辑记录";
+    document.getElementById("entry-modal-title").textContent = "编辑工具";
     console.debug("Editing form date fill", {
       id: entry.id,
       date: entry.date
@@ -729,7 +754,7 @@
   document.addEventListener("click", function (event) {
     var anchor = event.target.closest("a");
     var routeHref = internalRouteHref(anchor);
-    if (routeHref) {
+    if (routeHref && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       navigateTo(routeHref);
       return;
@@ -806,7 +831,7 @@
         return;
       }
       var editEntry = entries.find(function (entry) {
-        return entry.id === entryItem.dataset.id;
+        return String(entry.id) === entryItem.dataset.entryId;
       });
       if (editEntry) {
         openEditModal(editEntry);
@@ -820,7 +845,7 @@
         return;
       }
       var deleteEntryTarget = entries.find(function (entry) {
-        return entry.id === entryItem.dataset.id;
+        return String(entry.id) === entryItem.dataset.entryId;
       });
       if (deleteEntryTarget) {
         openDeleteModal(deleteEntryTarget);
@@ -856,7 +881,7 @@
         openLoginModal();
         return;
       }
-      void moveEntry(entryItem.dataset.id, "up");
+      moveEntry(entryItem.dataset.entryId, "up");
       return;
     }
 
@@ -865,7 +890,7 @@
         openLoginModal();
         return;
       }
-      void moveEntry(entryItem.dataset.id, "down");
+      moveEntry(entryItem.dataset.entryId, "down");
       return;
     }
 
@@ -895,15 +920,11 @@
       }
       var form = event.target;
       void (async function () {
-        profile = await store.saveProfile({
+        profile = await store.saveProfile(Object.assign({}, profile, {
           name: form.elements.name.value.trim(),
           avatar: form.elements.avatar.value.trim(),
-          tagline: form.elements.tagline.value.trim(),
-          bio: form.elements.bio.value.trim(),
-          intro: form.elements.intro.value.trim(),
-          location: form.elements.location.value.trim(),
           links: textToLinks(form.elements.links.value)
-        });
+        }));
         editingProfile = false;
         render();
       })();
@@ -912,7 +933,7 @@
 
     if (event.target.matches("[data-entry-form]")) {
       event.preventDefault();
-      if (!isOwner || !editMode) {
+      if (!isOwner || (!editMode && event.target.elements.id.value)) {
         var blockedStatus = event.target.querySelector("[data-form-status]");
         if (blockedStatus) {
           blockedStatus.textContent = "请先以 owner 身份登录。";
@@ -922,9 +943,14 @@
       }
       var entryFormElement = event.target;
       var status = entryFormElement.querySelector("[data-form-status]");
+      var submit = entryFormElement.querySelector('[type="submit"]');
+      if (submit.disabled) {
+        return;
+      }
+      submit.disabled = true;
       var nextEntry = entryFromForm(entryFormElement);
       var exists = entries.some(function (entry) {
-        return entry.id === nextEntry.id;
+        return String(entry.id) === String(nextEntry.id);
       });
       if (status) {
         status.textContent = "保存中...";
@@ -946,6 +972,8 @@
           if (status) {
             status.textContent = error.message || "保存失败，请查看浏览器控制台。";
           }
+        } finally {
+          submit.disabled = false;
         }
       })();
     }
@@ -969,25 +997,34 @@
     }
   });
 
+  toolSearch.addEventListener("input", function () {
+    if (profile && !sectionsRoot.hasAttribute("aria-busy")) {
+      renderCatalog();
+    }
+  });
+
   window.addEventListener("popstate", function () {
     closeEntryModal();
     closeDeleteModal();
-    renderAfterSkeleton();
+    toolSearch.value = "";
+    if (profile) {
+      render();
+    }
   });
 
   void (async function init() {
     try {
       renderProfileSkeleton();
       renderContentSkeleton();
-      await loadPageData();
+      await Promise.all([loadPageData(), loadOwnerSession()]);
       redirectLegacyHashRoute();
-      await loadOwnerSession();
       render();
     } catch (error) {
       console.error(error);
       profileRoot.innerHTML = "";
       introRoot.innerHTML = '<p>数据读取失败，请查看浏览器控制台。</p>';
       sectionsRoot.innerHTML = "";
+      sectionsRoot.removeAttribute("aria-busy");
     }
   })();
 })();

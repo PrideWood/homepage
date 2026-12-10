@@ -5,7 +5,7 @@
       avatar: "profile.jpg",
       tagline: "Go Big or Go Home.",
       bio: "记录 Vibe Coding 的成果。",
-      intro: "一个安静的小主页。",
+      intro: "我做过和正在做的网页应用，点开就能用。",
       location: "Xi'an / China",
       links: [
         { label: "数字花园", href: "https://dcbj.online" },

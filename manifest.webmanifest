@@ -1,12 +1,12 @@
 {
   "name": "Dacnote",
   "short_name": "Dacnote",
-  "description": "一个安静的小主页，用来放置长期项目、创作入口和生活里的轻量记录。",
+  "description": "Wesley 的个人工具箱",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f3e8",
-  "theme_color": "#f7f3e8",
+  "background_color": "#18191a",
+  "theme_color": "#18191a",
   "icons": [
     {
       "src": "/icon.png",
