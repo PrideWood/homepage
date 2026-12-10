@@ -94,6 +94,11 @@ function entryFromRow(row) {
   };
 }
 
+function normalizeSortOrder(value) {
+  const order = Number(value);
+  return Number.isFinite(order) && order > 0 ? order : 0;
+}
+
 function entryToRow(entry) {
   const payload = {};
   setPayloadValue(payload, "title", entry.title || "");
@@ -102,7 +107,7 @@ function entryToRow(entry) {
   setPayloadValue(payload, "date", normalizeInputDateToBaserowValue(entry.date));
   setPayloadValue(payload, "tags", tagsToBaserow(entry));
   setPayloadValue(payload, "link", entry.link || "");
-  setPayloadValue(payload, "sortOrder", Number(entry.sortOrder || entry.sort_order || 0));
+  setPayloadValue(payload, "sortOrder", normalizeSortOrder(entry.sortOrder ?? entry.sort_order));
   setPayloadValue(payload, "isPublished", entry.isPublished !== false);
   return payload;
 }

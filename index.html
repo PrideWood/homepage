@@ -33,10 +33,17 @@
       <section class="records" aria-label="工具目录">
         <div class="catalog-toolbar">
           <nav class="catalog-nav" aria-label="工具状态" data-catalog-nav></nav>
-          <label class="catalog-search">
-            <span class="search-icon" aria-hidden="true"></span>
-            <input type="search" placeholder="搜索工具" aria-label="搜索工具" data-tool-search />
-          </label>
+          <div class="catalog-tools">
+            <label class="catalog-search">
+              <span class="search-icon" aria-hidden="true"></span>
+              <input type="search" placeholder="搜索工具" aria-label="搜索工具" data-tool-search />
+            </label>
+            <select class="catalog-sort" aria-label="工具排序" data-tool-sort>
+              <option value="default">最新优先（默认）</option>
+              <option value="oldest">最早优先</option>
+              <option value="title">按名称</option>
+            </select>
+          </div>
         </div>
         <div class="section-stack" data-sections></div>
       </section>

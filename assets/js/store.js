@@ -81,9 +81,10 @@
         return sectionRank(a.section) - sectionRank(b.section);
       }
 
-      var dateDiff = parseDateValue(b.date) - parseDateValue(a.date);
-      if (dateDiff !== 0) {
-        return dateDiff;
+      var dateA = parseDateValue(a.date);
+      var dateB = parseDateValue(b.date);
+      if (dateA !== dateB) {
+        return dateB - dateA;
       }
 
       if (a.sortOrder !== b.sortOrder) {
@@ -92,6 +93,37 @@
 
       return String(a.id).localeCompare(String(b.id));
     });
+  }
+
+  // View sorting must not write to the stored order.
+  function sortForDisplay(entries, mode) {
+    if (mode === "oldest") {
+      return entries.slice().sort(function (a, b) {
+        var first = parseDateValue(a.date);
+        var second = parseDateValue(b.date);
+        if (first === second) return 0;
+        if (first === -Infinity) return 1;
+        if (second === -Infinity) return -1;
+        return first - second;
+      });
+    }
+    if (mode === "title") {
+      var collator = new Intl.Collator("zh-Hans-u-co-pinyin", { numeric: true, sensitivity: "base" });
+      return entries.slice().sort(function (a, b) {
+        return collator.compare(a.title, b.title);
+      });
+    }
+    return entries;
+  }
+
+  function nextSortOrder(entries, section, date) {
+    var highest = entries.reduce(function (max, entry) {
+      var order = Number(entry.sortOrder);
+      return entry.section === section && entry.date === date && Number.isFinite(order)
+        ? Math.max(max, order)
+        : max;
+    }, -10);
+    return Math.max(0, highest + 10);
   }
 
   function renumberEntries(entries) {
@@ -104,6 +136,8 @@
   }
 
   window.HomepageStore = {
+    sortForDisplay: sortForDisplay,
+    nextSortOrder: nextSortOrder,
     loadPageData: async function () {
       var results = await Promise.all([
         api.getProfile(),

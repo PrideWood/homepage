@@ -25,6 +25,7 @@
   var sectionsRoot = document.querySelector("[data-sections]");
   var catalogNav = document.querySelector("[data-catalog-nav]");
   var toolSearch = document.querySelector("[data-tool-search]");
+  var toolSort = document.querySelector("[data-tool-sort]");
   var yearRoot = document.querySelector("[data-year]");
   var editToggle = document.querySelector("[data-edit-toggle]");
   var entryModal = document.querySelector("[data-entry-modal]");
@@ -345,7 +346,7 @@
       ? '<div class="entry-actions">' +
         '<button class="text-button" type="button" data-entry-edit>编辑</button>' +
         '<button class="text-button" type="button" data-entry-delete>删除</button>' +
-        (searchQuery() ? "" :
+        (searchQuery() || toolSort.value !== "default" ? "" :
           '<button class="text-button" type="button" data-entry-up' + (canMoveUp ? "" : " disabled") + '>上移</button>' +
           '<button class="text-button" type="button" data-entry-down' + (canMoveDown ? "" : " disabled") + '>下移</button>') +
         "</div>"
@@ -426,6 +427,7 @@
     var sectionEntries = entries.filter(function (entry) {
       return entry.section === section.id && (!query || [entry.title, entry.description].concat(entry.tags).join(" ").toLowerCase().includes(query));
     });
+    sectionEntries = store.sortForDisplay(sectionEntries, toolSort.value);
     var routeSection = currentSectionId();
     var isHome = !routeSection;
     var page = isHome || query ? 1 : currentPage();
@@ -618,17 +620,9 @@
     });
     var selectedSection = form.elements.section.value;
     var selectedDate = form.elements.date.value.trim();
-    var nextSortOrder = existing ? existing.sortOrder : 0;
-    if (!existing) {
-      var sameDayEntries = entries.filter(function (entry) {
-        return entry.section === selectedSection && entry.date === selectedDate;
-      });
-      nextSortOrder = sameDayEntries.length
-        ? Math.min.apply(null, sameDayEntries.map(function (entry) {
-          return Number(entry.sortOrder) || 0;
-        })) - 1
-        : 0;
-    }
+    var nextSortOrder = existing && existing.section === selectedSection && existing.date === selectedDate
+      ? existing.sortOrder
+      : store.nextSortOrder(entries, selectedSection, selectedDate);
     var entry = {
       id: id || "entry-" + Date.now(),
       title: form.elements.title.value.trim(),
@@ -994,6 +988,17 @@
           loginStatus.textContent = "登录失败，请检查密码。";
         }
       })();
+    }
+  });
+
+  toolSort.addEventListener("change", function () {
+    if (currentPage() > 1) {
+      var url = new URL(window.location.href);
+      url.searchParams.delete("page");
+      window.history.replaceState(null, "", url);
+    }
+    if (profile && !sectionsRoot.hasAttribute("aria-busy")) {
+      renderCatalog();
     }
   });
 
