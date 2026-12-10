@@ -26,7 +26,8 @@
   var catalogNav = document.querySelector("[data-catalog-nav]");
   var toolSearch = document.querySelector("[data-tool-search]");
   var toolSort = document.querySelector("[data-tool-sort]");
-  var sortToggle = toolSort.querySelector("summary");
+  var sortToggle = toolSort.querySelector(".catalog-sort-toggle");
+  var sortMenu = toolSort.querySelector(".catalog-sort-menu");
   var sortOptions = toolSort.querySelectorAll("[data-sort-mode]");
   var sortMode = "default";
   var yearRoot = document.querySelector("[data-year]");
@@ -994,11 +995,19 @@
     }
   });
 
+  function setSortMenuOpen(open) {
+    sortMenu.hidden = !open;
+    sortToggle.setAttribute("aria-expanded", String(open));
+  }
+
+  sortToggle.addEventListener("click", function () {
+    setSortMenuOpen(sortMenu.hidden);
+  });
   toolSort.addEventListener("click", function (event) {
     var option = event.target.closest("[data-sort-mode]");
     if (!option) return;
     var nextMode = option.dataset.sortMode;
-    toolSort.open = false;
+    setSortMenuOpen(false);
     sortToggle.focus();
     if (nextMode === sortMode) return;
     sortMode = nextMode;
@@ -1016,12 +1025,12 @@
   });
 
   document.addEventListener("click", function (event) {
-    if (toolSort.open && !toolSort.contains(event.target)) toolSort.open = false;
+    if (!sortMenu.hidden && !toolSort.contains(event.target)) setSortMenuOpen(false);
   });
   toolSort.addEventListener("keydown", function (event) {
-    if (event.key !== "Escape" || !toolSort.open) return;
+    if (event.key !== "Escape" || sortMenu.hidden) return;
     event.preventDefault();
-    toolSort.open = false;
+    setSortMenuOpen(false);
     sortToggle.focus();
   });
 

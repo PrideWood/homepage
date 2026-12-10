@@ -160,16 +160,13 @@ h1, h2, h3, p { margin: 0; }
   width: 38px;
   height: 38px;
   padding: 0;
-  list-style: none;
   cursor: pointer;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
 }
-.catalog-sort-toggle::-webkit-details-marker { display: none; }
-.catalog-sort-toggle::marker { content: ""; }
-.catalog-sort-toggle:hover, .catalog-sort[open] .catalog-sort-toggle { color: var(--green); }
+.catalog-sort-toggle:hover, .catalog-sort-toggle[aria-expanded="true"] { color: var(--green); }
 .catalog-sort-toggle:focus-visible, .catalog-sort-menu button:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;

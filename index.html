@@ -38,18 +38,18 @@
               <span class="search-icon" aria-hidden="true"></span>
               <input type="search" placeholder="搜索工具" aria-label="搜索工具" data-tool-search />
             </label>
-            <details class="catalog-sort" data-tool-sort>
-              <summary class="catalog-sort-toggle" aria-label="工具排序" title="工具排序">
+            <div class="catalog-sort" data-tool-sort>
+              <button type="button" class="catalog-sort-toggle" aria-label="工具排序" title="工具排序" aria-expanded="false" aria-controls="catalog-sort-menu">
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4 7h10M4 12h7M4 17h4m10-11v12m-3-3 3 3 3-3"/>
                 </svg>
-              </summary>
-              <div class="catalog-sort-menu" role="group" aria-label="排序方式">
+              </button>
+              <div class="catalog-sort-menu" id="catalog-sort-menu" role="group" aria-label="排序方式" hidden>
                 <button type="button" data-sort-mode="default" aria-pressed="true">最新优先（默认）</button>
                 <button type="button" data-sort-mode="oldest" aria-pressed="false">最早优先</button>
                 <button type="button" data-sort-mode="title" aria-pressed="false">按名称</button>
               </div>
-            </details>
+            </div>
           </div>
         </div>
         <div class="section-stack" data-sections></div>
