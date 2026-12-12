@@ -1,7 +1,8 @@
 {
+  "type": "module",
   "scripts": {
     "local": "vercel dev --local --listen 3000",
-    "check": "node --check api/_auth.js && node --check api/entries.js && node --check api/login.js && node --check api/logout.js && node --check api/session.js && node --check assets/js/api/config.js && node --check assets/js/api/localApi.js && node --check assets/js/store.js && node --check assets/js/app.js"
+    "check": "node --check api/_auth.js && node --check api/_toolbox.js && node --check api/entries.js && node --check api/login.js && node --check api/logout.js && node --check api/session.js && node --check lib/toolbox-markdown.mjs && node --check scripts/export-toolbox.mjs && node --check assets/js/api/config.js && node --check assets/js/api/localApi.js && node --check assets/js/store.js && node --check assets/js/app.js"
   },
   "devDependencies": {
     "vercel": "latest"

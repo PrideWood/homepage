@@ -1,4 +1,5 @@
 import { requireOwner } from "./_auth.js";
+import { readMarkdownEntries, usesMarkdownEntries } from "./_toolbox.js";
 
 const fields = {
   title: process.env.BASEROW_FIELD_TITLE || "title",
@@ -113,21 +114,36 @@ function entryToRow(entry) {
 }
 
 export default async function handler(request, response) {
-  const tableId = process.env.BASEROW_ENTRIES_TABLE_ID;
-  const token = process.env.BASEROW_TOKEN;
-  const baseUrl = process.env.BASEROW_API_BASE_URL || "https://api.baserow.io/api";
-
-  if (!tableId || !token) {
-    response.status(500).json({ error: "Missing Baserow environment variables." });
-    return;
-  }
-
   if (!["GET", "POST", "PATCH", "DELETE"].includes(request.method)) {
     response.status(405).json({ error: "Method not allowed." });
     return;
   }
 
   if (request.method !== "GET" && !requireOwner(request, response)) {
+    return;
+  }
+
+  if (usesMarkdownEntries()) {
+    if (request.method !== "GET") {
+      response.status(409).json({ error: "请在工具箱 Markdown 笔记中修改工具。" });
+      return;
+    }
+    try {
+      const entries = await readMarkdownEntries();
+      response.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=300");
+      response.status(200).json(entries);
+    } catch (error) {
+      console.error("Failed to load toolbox Markdown:", error.message);
+      response.status(502).json({ error: "工具箱笔记暂时无法读取。" });
+    }
+    return;
+  }
+
+  const tableId = process.env.BASEROW_ENTRIES_TABLE_ID;
+  const token = process.env.BASEROW_TOKEN;
+  const baseUrl = process.env.BASEROW_API_BASE_URL || "https://api.baserow.io/api";
+  if (!tableId || !token) {
+    response.status(500).json({ error: "Missing Baserow environment variables." });
     return;
   }
 

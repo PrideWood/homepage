@@ -4,6 +4,7 @@
   var sections = [];
   var entries = [];
   var isOwner = false;
+  var entriesReadOnly = false;
   var editMode = false;
   var editingProfile = false;
   var entriesPerPage = 10;
@@ -119,6 +120,7 @@
   async function loadOwnerSession() {
     try {
       var session = await store.getSession();
+      entriesReadOnly = Boolean(session && session.entriesReadOnly);
       isOwner = Boolean(session && session.isOwner);
       if (!isOwner) {
         editMode = false;
@@ -346,7 +348,7 @@
     var nextEntry = sectionEntries[index + 1];
     var canMoveUp = previousEntry && previousEntry.date === entry.date;
     var canMoveDown = nextEntry && nextEntry.date === entry.date;
-    var controls = isOwner && editMode
+    var controls = isOwner && editMode && !entriesReadOnly
       ? '<div class="entry-actions">' +
         '<button class="text-button" type="button" data-entry-edit>编辑</button>' +
         '<button class="text-button" type="button" data-entry-delete>删除</button>' +
@@ -473,7 +475,7 @@
     var routeSection = currentSectionId();
     introRoot.innerHTML =
       '<h1>' + (catalogLabels[routeSection] || "我的工具箱") + '</h1>' +
-      (isOwner ? '<button class="small-button primary-small inline-add" type="button" data-add-entry="' + escapeHtml(routeSection) + '">＋ 新增工具</button>' : "");
+      (isOwner && !entriesReadOnly ? '<button class="small-button primary-small inline-add" type="button" data-add-entry="' + escapeHtml(routeSection) + '">＋ 新增工具</button>' : "");
   }
 
   function renderOwnerBar() {
@@ -488,7 +490,8 @@
     var bar = document.createElement("div");
     bar.className = "owner-bar";
     bar.dataset.ownerBar = "";
-    bar.innerHTML = '<span>编辑模式：修改会保存到当前数据源。</span><button class="text-button" type="button" data-owner-logout>退出登录</button>';
+    bar.innerHTML = '<span>' + (entriesReadOnly ? "工具列表由 Markdown 笔记更新。" : "编辑模式：修改会保存到当前数据源。") +
+      '</span><button class="text-button" type="button" data-owner-logout>退出登录</button>';
     document.querySelector(".records").prepend(bar);
   }
 
@@ -511,7 +514,7 @@
     renderCatalogNav();
     renderCatalog();
     yearRoot.textContent = new Date().getFullYear();
-    var editLabel = isOwner ? (editMode ? "退出编辑" : "编辑工具") : "站长登录";
+    var editLabel = isOwner ? (editMode ? "退出编辑" : entriesReadOnly ? "编辑个人信息" : "编辑工具") : "站长登录";
     editToggle.setAttribute("aria-label", editLabel);
     editToggle.title = editLabel;
     editToggle.dataset.mode = isOwner ? (editMode ? "active" : "edit") : "login";
@@ -982,6 +985,7 @@
       void (async function () {
         try {
           var session = await store.loginOwner(event.target.elements.password.value);
+          entriesReadOnly = Boolean(session && session.entriesReadOnly);
           isOwner = Boolean(session && session.isOwner);
           editMode = isOwner;
           editingProfile = false;

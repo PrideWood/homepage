@@ -2,6 +2,31 @@
 
 复古个人主页，当前已经包含 Vercel Functions 风格的本地 API。
 
+## 用 Markdown 更新工具箱
+
+工具箱可以读取笔记仓库里的一篇 Markdown。保存笔记并通过原有同步流程推送到 GitHub 后，首页会在缓存过期后的访问中读取新内容。Vercel 缓存设为 5 分钟。
+
+- 笔记路径为 `quartz-content/01_Project/我的工具箱.md`，格式见 [Markdown 模板](toolbox.example.md)。
+- 保留「做过」「在做」「想做」三个二级标题，分区可以为空。每个工具用一个三级标题，同一分区的工具名须唯一。
+- 简介、链接、标签、日期均可省略，标签用逗号分隔，日期格式为 `YYYY-MM-DD`。多行简介的续行缩进至少两个空格。
+- 在分区间移动整段可更改状态。网页的默认排序仍按日期从新到旧，同日期的工具按笔记顺序展示。
+- 可在切换数据源前从现有公开接口导出笔记。导出会跳过未发布的记录。
+
+```sh
+node scripts/export-toolbox.mjs https://dacnote.com/api/entries > 工具箱导出.md
+```
+
+确认笔记已经推送到 GitHub 后，在 Vercel 的 Production 环境设置以下变量，并部署一次首页：
+
+| 变量 | 值 |
+| --- | --- |
+| `TOOLBOX_GITHUB_REPOSITORY` | `PrideWood/quartz-content` |
+| `TOOLBOX_GITHUB_PATH` | `01_Project/我的工具箱.md` |
+| `TOOLBOX_GITHUB_REF` | `main`，留空时读取仓库默认分支 |
+| `TOOLBOX_GITHUB_TOKEN` | 私有仓库需要，只授予目标仓库的 Contents 读取权限 |
+
+Markdown 模式下，笔记是工具箱的数据源，网页内的工具编辑入口会收起。可以继续用原有 owner 登录编辑个人资料。日常笔记更新无需重新部署首页，也无需配置 Baserow。清空两个 Markdown 来源变量并重新部署即可切回 Baserow。
+
 ## 本地开发
 
 不要使用 `python3 -m http.server` 启动。这个项目需要同时运行静态页面和 `/api/*` 函数。
@@ -13,7 +38,7 @@ cp .env.example .env
 npm install
 ```
 
-把 `.env` 中的 Baserow 和 owner 配置填好，然后启动：
+把 `.env` 中的 Markdown 或 Baserow 来源配置填好，个人资料编辑需要 owner 配置。启动：
 
 ```sh
 npm run local
@@ -27,7 +52,7 @@ http://localhost:3000
 
 `npm run local` 会执行 `vercel dev --local --listen 3000`。这里使用 `--local` 是为了避免读取远端 Vercel Project Settings 中可能配置过的 Development Command，从而避免递归调用。
 
-## 必需环境变量
+## Baserow 模式和 owner 环境变量
 
 - `BASEROW_ENTRIES_TABLE_ID`: Baserow entries 表 id
 - `BASEROW_TOKEN`: 服务端使用的 Baserow token
@@ -66,7 +91,7 @@ push 到 GitHub 前确认：
 - `node_modules/` 不要提交
 - 前端配置文件中不要出现真实 Baserow token 或 owner 密码
 
-Vercel 后台至少需要填写：
+使用 Baserow 模式时，在 Vercel 后台填写以下变量：
 
 - `BASEROW_ENTRIES_TABLE_ID`
 - `BASEROW_TOKEN`

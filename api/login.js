@@ -1,4 +1,5 @@
 import { createOwnerSessionCookie, readJsonBody, verifyOwnerPassword } from "./_auth.js";
+import { usesMarkdownEntries } from "./_toolbox.js";
 
 export default function handler(request, response) {
   if (request.method !== "POST") {
@@ -14,7 +15,7 @@ export default function handler(request, response) {
 
   try {
     response.setHeader("Set-Cookie", createOwnerSessionCookie());
-    response.status(200).json({ isOwner: true });
+    response.status(200).json({ isOwner: true, entriesReadOnly: usesMarkdownEntries() });
   } catch (error) {
     response.status(500).json({ error: error.message || "Failed to create owner session." });
   }

@@ -1,4 +1,5 @@
 import { isOwnerRequest } from "./_auth.js";
+import { usesMarkdownEntries } from "./_toolbox.js";
 
 export default function handler(request, response) {
   if (request.method !== "GET") {
@@ -6,5 +7,8 @@ export default function handler(request, response) {
     return;
   }
 
-  response.status(200).json({ isOwner: isOwnerRequest(request) });
+  response.status(200).json({
+    isOwner: isOwnerRequest(request),
+    entriesReadOnly: usesMarkdownEntries()
+  });
 }
