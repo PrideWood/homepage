@@ -12,14 +12,19 @@
   var catalogOrder = ["done", "doing", "want"];
   var catalogLabels = { done: "已完成", doing: "在做", want: "想做" };
   var coverThemes = [
-    { match: /\bpinwall\b/i, motif: "pinwall", marks: ["", "", "", "", ""] },
-    { match: /数字花园|digital garden/i, motif: "garden", marks: ["✳", "✤", "✦"] },
-    { match: /deckdown|markdown|\bslides?\b|演示|幻灯|排版/i, motif: "slides", marks: ["#", "M↓"] },
-    { match: /textlingo|语言|翻译|单词|translat/i, motif: "type", marks: ["Aa", "文"] },
-    { match: /bilinote|音频|视频|转写|audio|video/i, motif: "wave", marks: ["▶"] },
-    { match: /笔记|便签|看板|\bnotes?\b|\bboard\b/i, motif: "notes", marks: ["✳", "+", "¶"] },
-    { match: /投票|问卷|表单|\bpoll\b|\bform\b/i, motif: "poll", marks: ["✓", "✓", "×"] }
+    { match: /deckdown|markdown|演示|幻灯|排版|讲练|白板/i, artwork: "crane" },
+    { match: /textlingo|语言|翻译|单词/i, artwork: "mixer" },
+    { match: /pinwall|便签|看板/i, artwork: "concrete" },
+    { match: /bilinote|音频|视频|转写/i, artwork: "lift" },
+    { match: /花园|garden|笔记/i, artwork: "helmet" },
+    { match: /投票|问卷|表单|poll/i, artwork: "rebar" }
   ];
+  var coverArtworks = coverThemes.map(function (theme) { return theme.artwork; }).concat([
+    "excavator", "roller", "dump-truck", "wheelbarrow",
+    "bulldozer", "forklift", "jackhammer", "skid-steer",
+    "bricks", "pipes", "generator", "cones",
+    "measure", "survey", "barrier", "welder"
+  ]);
 
   var profileRoot = document.querySelector("[data-profile]");
   var introRoot = document.querySelector("[data-records-intro]");
@@ -313,36 +318,64 @@
     }).join("") + "</div>";
   }
 
-  function renderCover(entry) {
+  function preferredCover(entry) {
     var details = [entry.title].concat(entry.tags, entry.description).join(" ");
     var design = coverThemes.find(function (theme) {
       return theme.match.test(entry.title);
     }) || coverThemes.find(function (theme) {
       return theme.match.test(details);
     });
-    var initial = Array.from(entry.title.trim())[0] || "✳";
-    var marks = design ? design.marks : [initial.toUpperCase()];
-    var motif = design ? design.motif : "initial";
-    var artwork = marks.map(function (mark) {
-      return '<span class="cover-mark">' + escapeHtml(mark) + '</span>';
-    }).join("");
-    if (motif === "wave") {
-      artwork = '<span class="wave-bars">' + [12, 24, 39, 62, 43, 70, 92, 58, 35, 55, 28, 14].map(function (height) {
-        return '<i style="--wave-height:' + height + '%"></i>';
-      }).join("") + '</span>' + artwork;
-    }
-    if (motif !== "pinwall" && motif !== "garden") {
-      var shortName = entry.title.split(/[:：]/, 1)[0].trim();
-      var words = shortName.match(/[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)/g);
-      var monogram = words && words.length > 1
-        ? words.slice(0, 2).map(function (word) { return word[0]; }).join("").toUpperCase()
-        : Array.from(shortName.toUpperCase()).slice(0, 2).join("") || initial;
-      artwork += '<span class="cover-monogram">' + escapeHtml(monogram) + '</span>';
-    }
-    return '<div class="entry-cover cover-' + motif + '" aria-hidden="true">' + artwork + '</div>';
+    return design && design.artwork;
   }
 
-  function renderEntry(entry, index, sectionEntries) {
+  function coverOffset(entry) {
+    var identity = String(entry.id || entry.title);
+    var hash = Array.from(identity).reduce(function (seed, character) {
+      return (Math.imul(seed, 31) + character.codePointAt(0)) >>> 0;
+    }, 0);
+    return hash % coverArtworks.length;
+  }
+
+  function assignCovers() {
+    var assignments = new Map();
+    var usage = new Map();
+    var ordered = entries.slice().sort(function (a, b) {
+      return String(a.id).localeCompare(String(b.id), "en", { numeric: true });
+    });
+
+    function assign(entry, artwork) {
+      assignments.set(entry.id, artwork);
+      usage.set(artwork, (usage.get(artwork) || 0) + 1);
+    }
+
+    // Reserve matching equipment before distributing the remaining covers.
+    ordered.forEach(function (entry) {
+      var preferred = preferredCover(entry);
+      if (preferred && !usage.has(preferred)) {
+        assign(entry, preferred);
+      }
+    });
+    ordered.forEach(function (entry) {
+      if (assignments.has(entry.id)) return;
+      var offset = coverOffset(entry);
+      var best = coverArtworks[offset];
+      for (var step = 1; step < coverArtworks.length; step += 1) {
+        var candidate = coverArtworks[(offset + step) % coverArtworks.length];
+        if ((usage.get(candidate) || 0) < (usage.get(best) || 0)) best = candidate;
+      }
+      assign(entry, best);
+    });
+    return assignments;
+  }
+
+  function renderCover(entry, artwork) {
+    var name = entry.title.split(/[:：]/, 1)[0].trim() || entry.title;
+    return '<div class="entry-cover cover-' + artwork + '" aria-hidden="true">' +
+      '<img class="cover-art" src="/assets/worksite/' + artwork + '.webp" alt="" width="450" height="450" loading="lazy" decoding="async" />' +
+      '<span class="cover-label">' + escapeHtml(name) + '</span></div>';
+  }
+
+  function renderEntry(entry, index, sectionEntries, artwork) {
     var href = publicHref(entry.link);
     var previousEntry = sectionEntries[index - 1];
     var nextEntry = sectionEntries[index + 1];
@@ -361,12 +394,10 @@
     return (
       '<li class="entry-item" ' + attrs(entry) + '>' +
       (href ? '<a class="entry-link" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" aria-label="打开 ' + escapeHtml(entry.title) + '">' : '<div class="entry-link">') +
-      renderCover(entry) +
-      '<div class="entry-main"><div class="entry-copy">' +
+      renderCover(entry, artwork) +
+      '<div class="entry-main">' +
       '<h3>' + escapeHtml(entry.title) + '</h3>' +
       (entry.description ? '<p>' + escapeHtml(entry.description) + "</p>" : "") +
-      '</div>' +
-      (href ? '<span class="tool-open" aria-hidden="true">↗</span>' : "") +
       '</div>' + (href ? '</a>' : '</div>') +
       controls +
       "</li>"
@@ -428,7 +459,7 @@
     return toolSearch.value.trim().toLowerCase();
   }
 
-  function renderSection(section) {
+  function renderSection(section, covers) {
     var query = searchQuery();
     var sectionEntries = entries.filter(function (entry) {
       return entry.section === section.id && (!query || [entry.title, entry.description].concat(entry.tags).join(" ").toLowerCase().includes(query));
@@ -448,7 +479,7 @@
     var pagination = isHome || query ? "" : renderPagination(section.id, page, totalPages);
     var body = visibleEntries.length
       ? visibleEntries.map(function (entry) {
-        return renderEntry(entry, sectionEntries.indexOf(entry), sectionEntries);
+        return renderEntry(entry, sectionEntries.indexOf(entry), sectionEntries, covers.get(entry.id));
       }).join("")
       : '<li class="empty-item">这个分类还没有工具。</li>';
 
@@ -504,7 +535,10 @@
         return section.id === routeSection;
       })
       : orderedSections(sections);
-    sectionsRoot.innerHTML = visibleSections.map(renderSection).join("") ||
+    var covers = assignCovers();
+    sectionsRoot.innerHTML = visibleSections.map(function (section) {
+      return renderSection(section, covers);
+    }).join("") ||
       '<p class="empty-item" role="status">没有找到匹配的工具。</p>';
   }
 
