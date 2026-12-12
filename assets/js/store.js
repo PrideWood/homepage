@@ -161,8 +161,8 @@
       var normalized = normalizeEntry(Object.assign({
         isPublished: true
       }, entry), 0);
-      await api.createEntry(normalized);
-      var entries = await api.listEntries();
+      var result = await api.createEntry(normalized);
+      var entries = Array.isArray(result) ? result : await api.listEntries();
       return sortEntries(entries.map(normalizeEntry).filter(function (item) {
         return item.isPublished;
       }));
@@ -172,16 +172,16 @@
       var normalized = normalizeEntry(Object.assign({
         isPublished: true
       }, entry), 0);
-      await api.updateEntry(id, normalized);
-      var entries = await api.listEntries();
+      var result = await api.updateEntry(id, normalized);
+      var entries = Array.isArray(result) ? result : await api.listEntries();
       return sortEntries(entries.map(normalizeEntry).filter(function (item) {
         return item.isPublished;
       }));
     },
 
     deleteEntry: async function (id) {
-      await api.deleteEntry(id);
-      var entries = await api.listEntries();
+      var result = await api.deleteEntry(id);
+      var entries = Array.isArray(result) ? result : await api.listEntries();
       return sortEntries(entries.map(normalizeEntry).filter(function (item) {
         return item.isPublished;
       }));

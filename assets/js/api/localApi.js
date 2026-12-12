@@ -27,6 +27,8 @@
     return readJson(config.localStorageKeys.entries, clone(window.HomepageContent.entries));
   }
 
+  var toolboxRevision = "";
+
   async function fetchApiEntries() {
     var response = await fetch(config.apiBasePath + "/entries", {
       credentials: "same-origin"
@@ -36,72 +38,34 @@
       throw new Error("Failed to read entries API: " + response.status);
     }
 
-    return response.json();
+    var entries = await response.json();
+    toolboxRevision = response.headers.get("X-Toolbox-Revision") || "";
+    return entries;
   }
 
-  async function createApiEntry(entry) {
-    var response = await fetch(config.apiBasePath + "/entries", {
-      method: "POST",
+  async function writeApiEntries(method, suffix, body) {
+    var headers = {};
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (toolboxRevision) headers["If-Match"] = '"' + toolboxRevision + '"';
+
+    var response = await fetch(config.apiBasePath + "/entries" + suffix, {
+      method: method,
       credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(entry)
+      headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body)
     });
-
     if (!response.ok) {
-      var detail = "";
-      try {
-        detail = JSON.stringify(await response.json());
-      } catch (error) {
-        detail = await response.text();
-      }
-      throw new Error("Failed to create entry API: " + response.status + " " + detail);
+      var detail = await response.json().catch(function () { return null; });
+      throw new Error((detail && detail.error) || "保存工具失败（HTTP " + response.status + "）。");
     }
 
-    return response.json();
+    var result = await response.json();
+    toolboxRevision = response.headers.get("X-Toolbox-Revision") || "";
+    return result;
   }
 
-  async function updateApiEntry(id, entry) {
-    var response = await fetch(config.apiBasePath + "/entries", {
-      method: "PATCH",
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(Object.assign({}, entry, { id: id }))
-    });
-
-    if (!response.ok) {
-      var detail = "";
-      try {
-        detail = JSON.stringify(await response.json());
-      } catch (error) {
-        detail = await response.text();
-      }
-      throw new Error("Failed to update entry API: " + response.status + " " + detail);
-    }
-
-    return response.json();
-  }
-
-  async function deleteApiEntry(id) {
-    var response = await fetch(config.apiBasePath + "/entries?id=" + encodeURIComponent(id), {
-      method: "DELETE",
-      credentials: "same-origin"
-    });
-
-    if (!response.ok) {
-      var detail = "";
-      try {
-        detail = JSON.stringify(await response.json());
-      } catch (error) {
-        detail = await response.text();
-      }
-      throw new Error("Failed to delete entry API: " + response.status + " " + detail);
-    }
-
-    return { ok: true };
+  function updateApiEntry(id, entry) {
+    return writeApiEntries("PATCH", "", Object.assign({}, entry, { id: id }));
   }
 
   async function fetchSession() {
@@ -181,7 +145,7 @@
         throw new Error("Baserow writes must go through the protected /api/entries endpoint.");
       }
       if (config.dataSource === "api") {
-        return createApiEntry(entry);
+        return writeApiEntries("POST", "", entry);
       }
       var entries = mockEntries().concat(entry);
       writeJson(config.localStorageKeys.entries, entries);
@@ -212,7 +176,7 @@
         throw new Error("Baserow writes must go through the protected /api/entries endpoint.");
       }
       if (config.dataSource === "api") {
-        return deleteApiEntry(id);
+        return writeApiEntries("DELETE", "?id=" + encodeURIComponent(id));
       }
       var entries = mockEntries().filter(function (entry) {
         return String(entry.id) !== String(id);
@@ -226,6 +190,9 @@
         throw new Error("Baserow writes must go through the protected /api/entries endpoint.");
       }
       if (config.dataSource === "api") {
+        if (toolboxRevision) {
+          return writeApiEntries("PATCH", "", { order: entries.map(function (entry) { return entry.id; }) });
+        }
         return Promise.all(entries.map(function (entry) {
           return updateApiEntry(entry.id, entry);
         }));

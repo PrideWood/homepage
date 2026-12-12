@@ -4,7 +4,7 @@
 
 ## 用 Markdown 更新工具箱
 
-工具箱可以读取笔记仓库里的一篇 Markdown。保存笔记并通过原有同步流程推送到 GitHub 后，首页会在缓存过期后的访问中读取新内容。Vercel 缓存设为 5 分钟。
+工具箱可以读取笔记仓库里的一篇 Markdown。保存笔记并通过原有同步流程推送到 GitHub 后，重新打开首页即可读取更新。仅配置读取权限时，首页的工具列表缓存 5 分钟。
 
 - 笔记路径为 `quartz-content/01_Project/我的工具箱.md`，格式见 [Markdown 模板](toolbox.example.md)。
 - 保留「做过」「在做」「想做」三个二级标题，分区可以为空。每个工具用一个三级标题，同一分区的工具名须唯一。
@@ -24,8 +24,11 @@ node scripts/export-toolbox.mjs https://dacnote.com/api/entries > 工具箱导�
 | `TOOLBOX_GITHUB_PATH` | `01_Project/我的工具箱.md` |
 | `TOOLBOX_GITHUB_REF` | `main`，留空时读取仓库默认分支 |
 | `TOOLBOX_GITHUB_TOKEN` | 私有仓库需要，只授予目标仓库的 Contents 读取权限 |
+| `TOOLBOX_GITHUB_WRITE_TOKEN` | 可选。授予目标仓库的 Contents 读写权限，让站长从网页编辑笔记 |
 
-Markdown 模式下，笔记是工具箱的数据源，网页内的工具编辑入口会收起。可以继续用原有 owner 登录编辑个人资料。日常笔记更新无需重新部署首页，也无需配置 Baserow。清空两个 Markdown 来源变量并重新部署即可切回 Baserow。
+启用写入后，站长在首页新增、修改、移动、删除和排序工具的操作会提交到同一篇笔记。首页保存前会核对 GitHub 上的文件版本。如果笔记已更新，页面会提示重新加载。若从网页保存后继续在 Obsidian 编辑，先把 GitHub 的最新提交同步到本地。
+
+只配置读取权限时，工具列表可浏览，站长仍可修改个人资料。日常笔记更新无需重新部署首页，也无需配置 Baserow。清空两个 Markdown 来源变量并重新部署即可切回 Baserow。
 
 ## 本地开发
 
